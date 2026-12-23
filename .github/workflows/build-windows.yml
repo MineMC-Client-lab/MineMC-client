@@ -1,0 +1,43 @@
+
+name: Build MineMc for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'MineMc-source.zip'
+      - '.github/workflows/build-windows.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Extract MineMc source
+        shell: pwsh
+        run: |
+          Expand-Archive -Path MineMc-source.zip -DestinationPath app -Force
+
+      - name: Install dependencies and build
+        shell: pwsh
+        run: |
+          $pkg = Get-ChildItem app -Filter package.json -Recurse | Select-Object -First 1
+          if (-not $pkg) { throw "No package.json found in ZIP" }
+          Set-Location $pkg.DirectoryName
+          npm install
+          npx electron-builder --win nsis --x64
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MineMc-Windows-Installer
+          path: app/**/dist/*.exe
+          
